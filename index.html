@@ -1,9 +1,1430 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>Kuzey Site</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vytal - Complete Platform Demo</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Rajdhani:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Rajdhani', sans-serif;
+            background: #0a0a0a;
+            color: #f5f5f5;
+            overflow-x: hidden;
+        }
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #1a1a1a; }
+        ::-webkit-scrollbar-thumb { background: #ff6b35; border-radius: 4px; }
+    </style>
 </head>
 <body>
-  <h1>WE ARE LIVE 🔥</h1>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        function VytalPlatform() {
+            const [currentView, setCurrentView] = useState('landing');
+            const [user, setUser] = useState(null);
+            const [cart, setCart] = useState([]);
+            const [assessmentData, setAssessmentData] = useState({});
+            const [assessmentStep, setAssessmentStep] = useState(0);
+            const [notification, setNotification] = useState(null);
+            const [aiChatMessages, setAiChatMessages] = useState([
+                { sender: 'ai', text: 'Hi! I\'m your AI coach. Ask me anything about nutrition, training, or supplements!' }
+            ]);
+            const [aiInput, setAiInput] = useState('');
+            const [showCart, setShowCart] = useState(false);
+            const [checkoutStep, setCheckoutStep] = useState(0);
+
+            const notify = (msg) => {
+                setNotification(msg);
+                setTimeout(() => setNotification(null), 3000);
+            };
+
+            const addToCart = (item) => {
+                const existing = cart.find(i => i.name === item.name);
+                if (existing) {
+                    setCart(cart.map(i => i.name === item.name ? {...i, qty: i.qty + 1} : i));
+                } else {
+                    setCart([...cart, {...item, qty: 1}]);
+                }
+                notify(`${item.name} added to cart!`);
+            };
+
+            const removeFromCart = (itemName) => {
+                setCart(cart.filter(i => i.name !== itemName));
+            };
+
+            const cartTotal = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+
+            // AI Coach responses
+            const getAIResponse = (userMsg) => {
+                const lower = userMsg.toLowerCase();
+                if (lower.includes('protein') || lower.includes('muscle')) {
+                    return 'For muscle building, aim for 1.6-2.2g protein per kg bodyweight. Whey protein post-workout is ideal. Combine with creatine (5g daily) for best results. Your current intake seems solid based on your meal plan!';
+                } else if (lower.includes('fat') || lower.includes('lose weight')) {
+                    return 'To lose fat: maintain a 300-500 calorie deficit, keep protein high (prevents muscle loss), and include 3-4 resistance training sessions weekly. Your meal plan is already optimized for this. Stay consistent!';
+                } else if (lower.includes('supplement')) {
+                    return 'Based on your profile, I\'d prioritize: 1) Creatine (strength/muscle), 2) Vitamin D (if low sun exposure), 3) Omega-3 (inflammation/heart health), 4) Whey protein (convenience). Avoid proprietary blends with unknown dosages.';
+                } else if (lower.includes('sleep') || lower.includes('recover')) {
+                    return 'Recovery is crucial! Aim for 7-9 hours sleep. Consider magnesium glycinate (400mg before bed) to improve sleep quality. Your Whoop data shows your HRV is trending up—keep prioritizing rest!';
+                } else if (lower.includes('meal') || lower.includes('eat')) {
+                    return 'Your meal plan is designed for your goals. Timing matters: eat protein + carbs post-workout for recovery. Pre-workout: lighter meal 1-2hrs before. Stay hydrated (3L+ water daily). Track compliance in the app!';
+                } else if (lower.includes('workout') || lower.includes('train')) {
+                    return 'Your 4-day split is perfect for muscle gain. Progressive overload is key: add weight or reps each week. Rest 48hrs between muscle groups. If energy is low, check your sleep and carb intake around workouts.';
+                } else {
+                    return 'Great question! Based on your profile and goals, I recommend staying consistent with your current plan. Track your metrics weekly. Need specific advice? Ask about nutrition, training, supplements, or recovery!';
+                }
+            };
+
+            const handleAISend = () => {
+                if (!aiInput.trim()) return;
+                setAiChatMessages([...aiChatMessages, 
+                    { sender: 'user', text: aiInput },
+                    { sender: 'ai', text: getAIResponse(aiInput) }
+                ]);
+                setAiInput('');
+            };
+
+            // Navigation
+            const Navigation = () => (
+                <nav style={{
+                    background: 'linear-gradient(180deg, #1a1a1a 0%, #0a0a0a 100%)',
+                    borderBottom: '1px solid rgba(255,107,53,0.2)',
+                    padding: '1rem 2rem',
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 100,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
+                }}>
+                    <div style={{
+                        fontFamily: "'Bebas Neue', sans-serif",
+                        fontSize: '2rem',
+                        letterSpacing: '0.2em',
+                        cursor: 'pointer'
+                    }} onClick={() => setCurrentView('landing')}>
+                        VY<span style={{color: '#ff6b35'}}>T</span>AL
+                    </div>
+
+                    {user ? (
+                        <div style={{display: 'flex', gap: '1.5rem', alignItems: 'center'}}>
+                            {['dashboard', 'supplements', 'meal-plans', 'workouts', 'shop', 'consultations'].map(view => (
+                                <button key={view} onClick={() => setCurrentView(view)} style={{
+                                    background: currentView === view ? '#ff6b35' : 'transparent',
+                                    border: currentView === view ? 'none' : '1px solid rgba(255,107,53,0.4)',
+                                    color: '#f5f5f5',
+                                    padding: '0.5rem 1rem',
+                                    borderRadius: '4px',
+                                    cursor: 'pointer',
+                                    fontSize: '0.75rem',
+                                    letterSpacing: '0.1em',
+                                    textTransform: 'uppercase',
+                                    fontWeight: 600
+                                }}>
+                                    {view.replace('-', ' ')}
+                                </button>
+                            ))}
+                            <button onClick={() => setShowCart(!showCart)} style={{
+                                background: '#2d3436',
+                                border: '1px solid rgba(255,107,53,0.4)',
+                                color: '#fff',
+                                padding: '0.5rem 1rem',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                position: 'relative'
+                            }}>
+                                🛒 Cart ({cart.length})
+                            </button>
+                            <div style={{color: '#ff6b35'}}>👤 {user.name}</div>
+                        </div>
+                    ) : (
+                        <button onClick={() => setCurrentView('signup')} style={{
+                            background: '#ff6b35',
+                            border: 'none',
+                            color: '#fff',
+                            padding: '0.75rem 1.5rem',
+                            borderRadius: '6px',
+                            cursor: 'pointer',
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            letterSpacing: '0.1em'
+                        }}>
+                            Get Started Free
+                        </button>
+                    )}
+                </nav>
+            );
+
+            // Notification
+            const Notification = () => notification && (
+                <div style={{
+                    position: 'fixed',
+                    top: '2rem',
+                    right: '2rem',
+                    background: '#ff6b35',
+                    padding: '1rem 2rem',
+                    borderRadius: '8px',
+                    zIndex: 1000,
+                    animation: 'slideIn 0.3s ease'
+                }}>
+                    {notification}
+                </div>
+            );
+
+            // Shopping Cart Sidebar
+            const CartSidebar = () => showCart && (
+                <div style={{
+                    position: 'fixed',
+                    right: 0,
+                    top: 0,
+                    width: '400px',
+                    height: '100vh',
+                    background: '#1a1a1a',
+                    borderLeft: '1px solid rgba(255,107,53,0.3)',
+                    zIndex: 200,
+                    padding: '2rem',
+                    overflowY: 'auto'
+                }}>
+                    <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '2rem'}}>
+                        <h2 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '2rem'}}>Your Cart</h2>
+                        <button onClick={() => setShowCart(false)} style={{
+                            background: 'transparent',
+                            border: 'none',
+                            color: '#fff',
+                            fontSize: '1.5rem',
+                            cursor: 'pointer'
+                        }}>×</button>
+                    </div>
+
+                    {cart.length === 0 ? (
+                        <p style={{color: '#6c757d', textAlign: 'center', marginTop: '3rem'}}>Your cart is empty</p>
+                    ) : (
+                        <>
+                            {cart.map(item => (
+                                <div key={item.name} style={{
+                                    background: '#2d3436',
+                                    padding: '1rem',
+                                    borderRadius: '8px',
+                                    marginBottom: '1rem'
+                                }}>
+                                    <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem'}}>
+                                        <div style={{fontWeight: 600}}>{item.name}</div>
+                                        <button onClick={() => removeFromCart(item.name)} style={{
+                                            background: 'transparent',
+                                            border: 'none',
+                                            color: '#ff6b35',
+                                            cursor: 'pointer'
+                                        }}>Remove</button>
+                                    </div>
+                                    <div style={{display: 'flex', justifyContent: 'space-between', alignItems: 'center'}}>
+                                        <div>
+                                            <button onClick={() => {
+                                                const updated = cart.map(i => 
+                                                    i.name === item.name && i.qty > 1 ? {...i, qty: i.qty - 1} : i
+                                                );
+                                                setCart(updated);
+                                            }} style={{
+                                                background: '#1a1a1a',
+                                                border: '1px solid rgba(255,107,53,0.4)',
+                                                color: '#fff',
+                                                padding: '0.25rem 0.75rem',
+                                                cursor: 'pointer'
+                                            }}>-</button>
+                                            <span style={{margin: '0 1rem'}}>{item.qty}</span>
+                                            <button onClick={() => addToCart(item)} style={{
+                                                background: '#1a1a1a',
+                                                border: '1px solid rgba(255,107,53,0.4)',
+                                                color: '#fff',
+                                                padding: '0.25rem 0.75rem',
+                                                cursor: 'pointer'
+                                            }}>+</button>
+                                        </div>
+                                        <div style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '1.5rem'}}>
+                                            ${(item.price * item.qty).toFixed(2)}
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+
+                            <div style={{
+                                borderTop: '1px solid rgba(255,107,53,0.3)',
+                                paddingTop: '1rem',
+                                marginTop: '2rem'
+                            }}>
+                                <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem'}}>
+                                    <div style={{fontSize: '1.2rem', fontWeight: 600}}>Total:</div>
+                                    <div style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '2rem',
+                                        color: '#ff6b35'
+                                    }}>
+                                        ${cartTotal.toFixed(2)}
+                                    </div>
+                                </div>
+                                <button onClick={() => {
+                                    setShowCart(false);
+                                    setCurrentView('checkout');
+                                }} style={{
+                                    width: '100%',
+                                    background: '#ff6b35',
+                                    border: 'none',
+                                    color: '#fff',
+                                    padding: '1rem',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    fontSize: '1.2rem',
+                                    letterSpacing: '0.1em'
+                                }}>
+                                    Proceed to Checkout
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </div>
+            );
+
+            // Landing Page
+            const LandingPage = () => (
+                <div>
+                    <div style={{
+                        minHeight: '90vh',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        textAlign: 'center',
+                        padding: '2rem',
+                        background: 'linear-gradient(135deg, #0a0a0a 0%, #1a1a1a 50%, #2d3436 100%)'
+                    }}>
+                        <h1 style={{
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            fontSize: '6rem',
+                            letterSpacing: '0.1em',
+                            marginBottom: '1.5rem'
+                        }}>
+                            YOUR BODY.<br/>
+                            <span style={{color: '#ff6b35'}}>OPTIMIZED.</span>
+                        </h1>
+
+                        <p style={{
+                            fontSize: '1.2rem',
+                            maxWidth: '700px',
+                            color: '#6c757d',
+                            marginBottom: '3rem'
+                        }}>
+                            AI-powered health optimization. Personalized supplements, meal plans, training, and expert consultations.
+                        </p>
+
+                        <button onClick={() => setCurrentView('signup')} style={{
+                            background: 'linear-gradient(135deg, #ff6b35, #cc5529)',
+                            border: 'none',
+                            color: '#fff',
+                            padding: '1.2rem 3rem',
+                            fontSize: '1.2rem',
+                            letterSpacing: '0.2em',
+                            textTransform: 'uppercase',
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            borderRadius: '8px',
+                            cursor: 'pointer',
+                            boxShadow: '0 8px 24px rgba(255,107,53,0.4)'
+                        }}>
+                            Start Free Assessment
+                        </button>
+                    </div>
+
+                    {/* Pricing */}
+                    <div style={{padding: '6rem 2rem', background: '#1a1a1a'}}>
+                        <h2 style={{
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            fontSize: '3rem',
+                            textAlign: 'center',
+                            marginBottom: '4rem'
+                        }}>Choose Your Plan</h2>
+
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                            gap: '2rem',
+                            maxWidth: '1400px',
+                            margin: '0 auto'
+                        }}>
+                            {[
+                                {name: 'FREE', price: '$0', features: ['AI Assessment', 'Basic Recommendations', 'Community Access', 'Educational Content'], cta: 'Start Free'},
+                                {name: 'BASIC', price: '$12', features: ['Everything in Free', 'Supplement Stack', 'Meal Templates', 'Progress Tracking', 'AI Coach Chat'], cta: 'Go Basic'},
+                                {name: 'PRO', price: '$25', features: ['Everything in Basic', 'Full Meal Plans & Recipes', 'Training Programs', 'Wearable Sync', 'Priority Support'], cta: 'Go Pro', popular: true},
+                                {name: 'ELITE', price: '$55', features: ['Everything in Pro', '1 Monthly Consultation', 'Lab Integration', 'Advanced Analytics', 'Exclusive Content'], cta: 'Go Elite'}
+                            ].map(plan => (
+                                <div key={plan.name} style={{
+                                    background: plan.popular ? 'linear-gradient(135deg, #ff6b35, #cc5529)' : '#2d3436',
+                                    borderRadius: '16px',
+                                    padding: '2.5rem',
+                                    transform: plan.popular ? 'scale(1.05)' : 'scale(1)'
+                                }}>
+                                    <div style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '1.8rem',
+                                        letterSpacing: '0.2em',
+                                        marginBottom: '1rem'
+                                    }}>{plan.name}</div>
+                                    <div style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '3.5rem',
+                                        marginBottom: '1.5rem'
+                                    }}>
+                                        {plan.price}<span style={{fontSize: '1.2rem', color: '#6c757d'}}>/mo</span>
+                                    </div>
+                                    {plan.features.map(f => (
+                                        <div key={f} style={{marginBottom: '0.75rem', fontSize: '0.9rem'}}>
+                                            ✓ {f}
+                                        </div>
+                                    ))}
+                                    <button onClick={() => setCurrentView('signup')} style={{
+                                        width: '100%',
+                                        background: plan.popular ? '#1a1a1a' : '#ff6b35',
+                                        border: 'none',
+                                        color: '#fff',
+                                        padding: '1rem',
+                                        marginTop: '1.5rem',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer',
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        letterSpacing: '0.1em'
+                                    }}>
+                                        {plan.cta}
+                                    </button>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            );
+
+            // Sign Up / Create Account
+            const SignUpPage = () => {
+                const [formData, setFormData] = useState({name: '', email: '', password: ''});
+                
+                return (
+                    <div style={{
+                        minHeight: 'calc(100vh - 80px)',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        padding: '2rem'
+                    }}>
+                        <div style={{
+                            maxWidth: '500px',
+                            width: '100%',
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.3)',
+                            borderRadius: '16px',
+                            padding: '3rem'
+                        }}>
+                            <h1 style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: '3rem',
+                                marginBottom: '0.5rem'
+                            }}>Create Account</h1>
+                            <p style={{color: '#6c757d', marginBottom: '2rem'}}>Start your optimization journey</p>
+
+                            <input
+                                type="text"
+                                placeholder="Full Name"
+                                value={formData.name}
+                                onChange={e => setFormData({...formData, name: e.target.value})}
+                                style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff',
+                                    fontSize: '1rem'
+                                }}
+                            />
+                            <input
+                                type="email"
+                                placeholder="Email"
+                                value={formData.email}
+                                onChange={e => setFormData({...formData, email: e.target.value})}
+                                style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff',
+                                    fontSize: '1rem'
+                                }}
+                            />
+                            <input
+                                type="password"
+                                placeholder="Password"
+                                value={formData.password}
+                                onChange={e => setFormData({...formData, password: e.target.value})}
+                                style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '2rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff',
+                                    fontSize: '1rem'
+                                }}
+                            />
+
+                            <button onClick={() => {
+                                if (formData.name && formData.email && formData.password) {
+                                    setUser(formData);
+                                    notify('Account created! Starting assessment...');
+                                    setTimeout(() => setCurrentView('assessment'), 1000);
+                                } else {
+                                    notify('Please fill all fields');
+                                }
+                            }} style={{
+                                width: '100%',
+                                background: '#ff6b35',
+                                border: 'none',
+                                color: '#fff',
+                                padding: '1.2rem',
+                                borderRadius: '8px',
+                                cursor: 'pointer',
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: '1.2rem',
+                                letterSpacing: '0.1em'
+                            }}>
+                                Create Account & Start Assessment
+                            </button>
+
+                            <p style={{textAlign: 'center', marginTop: '1.5rem', fontSize: '0.9rem', color: '#6c757d'}}>
+                                Already have an account? <span style={{color: '#ff6b35', cursor: 'pointer'}}>Log in</span>
+                            </p>
+                        </div>
+                    </div>
+                );
+            };
+
+            // COMPREHENSIVE Assessment (12 questions)
+            const Assessment = () => {
+                const questions = [
+                    {q: "What's your primary goal?", type: 'select', options: ['Build Muscle', 'Lose Fat', 'Improve Performance', 'General Health', 'Body Recomposition']},
+                    {q: "What's your age?", type: 'number'},
+                    {q: "What's your biological sex?", type: 'select', options: ['Male', 'Female', 'Prefer not to say']},
+                    {q: "Current weight (kg)?", type: 'number'},
+                    {q: "Target weight (kg)?", type: 'number'},
+                    {q: "Height (cm)?", type: 'number'},
+                    {q: "How active are you?", type: 'select', options: ['Sedentary (desk job)', 'Lightly Active (1-2x/week)', 'Moderately Active (3-4x/week)', 'Very Active (5-6x/week)', 'Athlete (daily)']},
+                    {q: "Do you have gym access?", type: 'select', options: ['Yes - Full gym', 'Yes - Home gym', 'No gym (bodyweight only)']},
+                    {q: "Any dietary restrictions?", type: 'select', options: ['None', 'Vegetarian', 'Vegan', 'Gluten-Free', 'Dairy-Free', 'Halal', 'Kosher']},
+                    {q: "Do you track macros currently?", type: 'select', options: ['Yes, accurately', 'Sometimes', 'Never']},
+                    {q: "Which wearables do you use?", type: 'select', options: ['None', 'Apple Watch', 'Whoop', 'Oura Ring', 'Fitbit', 'Garmin']},
+                    {q: "Have you had recent bloodwork?", type: 'select', options: ['Yes, in last 6 months', 'Yes, but older', 'No']}
+                ];
+
+                const currentQ = questions[assessmentStep];
+                const progress = ((assessmentStep + 1) / questions.length) * 100;
+
+                const handleAnswer = (answer) => {
+                    setAssessmentData({...assessmentData, [`q${assessmentStep}`]: answer});
+                    if (assessmentStep < questions.length - 1) {
+                        setAssessmentStep(assessmentStep + 1);
+                    } else {
+                        notify('Assessment complete! Generating your plan...');
+                        setTimeout(() => setCurrentView('dashboard'), 1500);
+                    }
+                };
+
+                return (
+                    <div style={{
+                        minHeight: 'calc(100vh - 80px)',
+                        display: 'flex',
+                        justifyContent: 'center',
+                        alignItems: 'center',
+                        padding: '2rem'
+                    }}>
+                        <div style={{
+                            maxWidth: '700px',
+                            width: '100%',
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.3)',
+                            borderRadius: '16px',
+                            padding: '3rem'
+                        }}>
+                            <div style={{fontSize: '0.8rem', color: '#6c757d', marginBottom: '1rem', letterSpacing: '0.2em'}}>
+                                QUESTION {assessmentStep + 1} / {questions.length}
+                            </div>
+
+                            <div style={{
+                                width: '100%',
+                                height: '4px',
+                                background: '#2d3436',
+                                borderRadius: '2px',
+                                marginBottom: '2rem',
+                                overflow: 'hidden'
+                            }}>
+                                <div style={{
+                                    width: `${progress}%`,
+                                    height: '100%',
+                                    background: '#ff6b35',
+                                    transition: 'width 0.5s ease'
+                                }}></div>
+                            </div>
+
+                            <h2 style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: '2.5rem',
+                                marginBottom: '2rem'
+                            }}>
+                                {currentQ.q}
+                            </h2>
+
+                            {currentQ.type === 'number' ? (
+                                <div>
+                                    <input
+                                        type="number"
+                                        placeholder="Enter value"
+                                        value={assessmentData[`q${assessmentStep}`] || ''}
+                                        onChange={e => setAssessmentData({...assessmentData, [`q${assessmentStep}`]: e.target.value})}
+                                        style={{
+                                            width: '100%',
+                                            padding: '1.2rem',
+                                            background: '#2d3436',
+                                            border: '1px solid rgba(255,107,53,0.3)',
+                                            borderRadius: '8px',
+                                            color: '#fff',
+                                            fontSize: '1.2rem',
+                                            marginBottom: '1rem'
+                                        }}
+                                    />
+                                    <button onClick={() => handleAnswer(assessmentData[`q${assessmentStep}`])} style={{
+                                        width: '100%',
+                                        background: '#ff6b35',
+                                        border: 'none',
+                                        color: '#fff',
+                                        padding: '1.2rem',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer',
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '1.2rem',
+                                        letterSpacing: '0.1em'
+                                    }}>Continue</button>
+                                </div>
+                            ) : (
+                                <div style={{display: 'grid', gap: '1rem'}}>
+                                    {currentQ.options.map(option => (
+                                        <button key={option} onClick={() => handleAnswer(option)} style={{
+                                            background: '#2d3436',
+                                            border: '1px solid rgba(255,107,53,0.3)',
+                                            color: '#fff',
+                                            padding: '1.2rem',
+                                            borderRadius: '8px',
+                                            cursor: 'pointer',
+                                            fontSize: '1rem',
+                                            textAlign: 'left',
+                                            transition: 'all 0.3s'
+                                        }} onMouseOver={e => {
+                                            e.target.style.background = '#ff6b35';
+                                            e.target.style.borderColor = '#ff6b35';
+                                        }} onMouseOut={e => {
+                                            e.target.style.background = '#2d3436';
+                                            e.target.style.borderColor = 'rgba(255,107,53,0.3)';
+                                        }}>
+                                            {option}
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+
+                            {assessmentStep > 0 && (
+                                <button onClick={() => setAssessmentStep(assessmentStep - 1)} style={{
+                                    marginTop: '1rem',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    color: '#6c757d',
+                                    cursor: 'pointer',
+                                    fontSize: '0.9rem'
+                                }}>← Back</button>
+                            )}
+                        </div>
+                    </div>
+                );
+            };
+
+            // Dashboard with WORKING AI Coach
+            const Dashboard = () => {
+                const chatEndRef = useRef(null);
+                
+                useEffect(() => {
+                    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+                }, [aiChatMessages]);
+
+                return (
+                    <div style={{padding: '3rem 2rem', maxWidth: '1600px', margin: '0 auto'}}>
+                        <h1 style={{
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            fontSize: '3rem',
+                            marginBottom: '3rem'
+                        }}>
+                            Welcome Back, {user?.name || 'Alex'}
+                        </h1>
+
+                        {/* AI Coach Chat */}
+                        <div style={{
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.2)',
+                            borderRadius: '12px',
+                            padding: '2rem',
+                            marginBottom: '3rem'
+                        }}>
+                            <h2 style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: '2rem',
+                                marginBottom: '1.5rem'
+                            }}>🤖 AI Coach</h2>
+
+                            <div style={{
+                                height: '400px',
+                                overflowY: 'auto',
+                                marginBottom: '1rem',
+                                padding: '1rem',
+                                background: '#2d3436',
+                                borderRadius: '8px'
+                            }}>
+                                {aiChatMessages.map((msg, i) => (
+                                    <div key={i} style={{
+                                        marginBottom: '1rem',
+                                        textAlign: msg.sender === 'user' ? 'right' : 'left'
+                                    }}>
+                                        <div style={{
+                                            display: 'inline-block',
+                                            background: msg.sender === 'user' ? '#ff6b35' : '#1a1a1a',
+                                            padding: '0.75rem 1.25rem',
+                                            borderRadius: '12px',
+                                            maxWidth: '70%',
+                                            textAlign: 'left'
+                                        }}>
+                                            {msg.text}
+                                        </div>
+                                    </div>
+                                ))}
+                                <div ref={chatEndRef} />
+                            </div>
+
+                            <div style={{display: 'flex', gap: '1rem'}}>
+                                <input
+                                    type="text"
+                                    value={aiInput}
+                                    onChange={e => setAiInput(e.target.value)}
+                                    onKeyPress={e => e.key === 'Enter' && handleAISend()}
+                                    placeholder="Ask about nutrition, training, supplements..."
+                                    style={{
+                                        flex: 1,
+                                        padding: '1rem',
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.3)',
+                                        borderRadius: '8px',
+                                        color: '#fff',
+                                        fontSize: '1rem'
+                                    }}
+                                />
+                                <button onClick={handleAISend} style={{
+                                    background: '#ff6b35',
+                                    border: 'none',
+                                    color: '#fff',
+                                    padding: '1rem 2rem',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    letterSpacing: '0.1em'
+                                }}>
+                                    Send
+                                </button>
+                            </div>
+                        </div>
+
+                        {/* Quick Nav */}
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                            gap: '1.5rem'
+                        }}>
+                            {[
+                                {name: 'Supplements', icon: '💊', view: 'supplements'},
+                                {name: 'Meal Plans', icon: '🍽️', view: 'meal-plans'},
+                                {name: 'Workouts', icon: '💪', view: 'workouts'},
+                                {name: 'Shop', icon: '🛒', view: 'shop'},
+                                {name: 'Consultations', icon: '👨‍⚕️', view: 'consultations'}
+                            ].map(item => (
+                                <button key={item.name} onClick={() => setCurrentView(item.view)} style={{
+                                    background: '#1a1a1a',
+                                    border: '1px solid rgba(255,107,53,0.2)',
+                                    borderRadius: '12px',
+                                    padding: '2rem',
+                                    cursor: 'pointer',
+                                    textAlign: 'center',
+                                    transition: 'all 0.3s'
+                                }} onMouseOver={e => e.currentTarget.style.transform = 'translateY(-8px)'}
+                                   onMouseOut={e => e.currentTarget.style.transform = 'translateY(0)'}>
+                                    <div style={{fontSize: '3rem', marginBottom: '0.5rem'}}>{item.icon}</div>
+                                    <div style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '1.5rem'
+                                    }}>{item.name}</div>
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                );
+            };
+
+            // Supplements with IMAGES
+            const SupplementsView = () => (
+                <div style={{padding: '3rem 2rem', maxWidth: '1400px', margin: '0 auto'}}>
+                    <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '1rem'}}>
+                        Your Supplement Stack
+                    </h1>
+                    <p style={{color: '#6c757d', marginBottom: '3rem'}}>
+                        Personalized based on your assessment. Take with meals unless noted.
+                    </p>
+
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                        gap: '2rem'
+                    }}>
+                        {[
+                            {name: 'Creatine Monohydrate', dose: '5g daily', when: 'Anytime (consistent timing)', reason: 'Strength & muscle gain', price: 24.99, img: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=400'},
+                            {name: 'Whey Protein Isolate', dose: '30g post-workout', when: 'Within 2hrs post-workout', reason: 'Muscle recovery & growth', price: 49.99, img: 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?w=400'},
+                            {name: 'Vitamin D3', dose: '4000 IU daily', when: 'Morning with breakfast', reason: 'Immune & bone health', price: 12.99, img: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=400'},
+                            {name: 'Omega-3 Fish Oil', dose: '2g daily', when: 'With largest meal', reason: 'Heart & brain health', price: 29.99, img: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400'},
+                            {name: 'Magnesium Glycinate', dose: '400mg before bed', when: '30-60 min before sleep', reason: 'Sleep quality & recovery', price: 18.99, img: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=400'},
+                            {name: 'Zinc + Copper', dose: '15mg zinc daily', when: 'Morning with food', reason: 'Immune & testosterone', price: 14.99, img: 'https://images.unsplash.com/photo-1584308666744-24d5c474f2ae?w=400'}
+                        ].map(supp => (
+                            <div key={supp.name} style={{
+                                background: '#1a1a1a',
+                                border: '1px solid rgba(255,107,53,0.2)',
+                                borderRadius: '12px',
+                                overflow: 'hidden'
+                            }}>
+                                <img src={supp.img} alt={supp.name} style={{
+                                    width: '100%',
+                                    height: '200px',
+                                    objectFit: 'cover'
+                                }} />
+                                <div style={{padding: '1.5rem'}}>
+                                    <h3 style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '1.5rem',
+                                        marginBottom: '0.5rem'
+                                    }}>{supp.name}</h3>
+                                    <div style={{
+                                        color: '#ff6b35',
+                                        fontSize: '0.9rem',
+                                        marginBottom: '0.25rem',
+                                        fontWeight: 600
+                                    }}>{supp.dose}</div>
+                                    <div style={{
+                                        color: '#6c757d',
+                                        fontSize: '0.8rem',
+                                        marginBottom: '0.5rem'
+                                    }}>⏰ {supp.when}</div>
+                                    <div style={{
+                                        color: '#6c757d',
+                                        fontSize: '0.85rem',
+                                        marginBottom: '1rem'
+                                    }}>
+                                        Why: {supp.reason}
+                                    </div>
+                                    <div style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        marginBottom: '1rem'
+                                    }}>
+                                        <div style={{
+                                            fontFamily: "'Bebas Neue', sans-serif",
+                                            fontSize: '1.8rem'
+                                        }}>${supp.price}</div>
+                                    </div>
+                                    <button onClick={() => addToCart({name: supp.name, price: supp.price})} style={{
+                                        width: '100%',
+                                        background: '#ff6b35',
+                                        border: 'none',
+                                        color: '#fff',
+                                        padding: '0.75rem',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer',
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        letterSpacing: '0.1em'
+                                    }}>Add to Cart</button>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // Meal Plans with REAL RECIPES
+            const MealPlansView = () => (
+                <div style={{padding: '3rem 2rem', maxWidth: '1400px', margin: '0 auto'}}>
+                    <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '3rem'}}>
+                        Your Meal Plan
+                    </h1>
+
+                    {[
+                        {
+                            meal: 'Breakfast',
+                            name: 'Protein Oatmeal Bowl',
+                            cal: 520,
+                            p: 35,
+                            c: 68,
+                            f: 12,
+                            recipe: {
+                                ingredients: ['1 cup oats', '1 scoop whey protein', '1 banana', '1 tbsp peanut butter', '1 cup almond milk'],
+                                steps: ['Cook oats in almond milk', 'Stir in protein powder', 'Top with banana and peanut butter']
+                            }
+                        },
+                        {
+                            meal: 'Lunch',
+                            name: 'Grilled Chicken & Rice',
+                            cal: 680,
+                            p: 58,
+                            c: 82,
+                            f: 14,
+                            recipe: {
+                                ingredients: ['200g chicken breast', '1.5 cups brown rice', '1 cup broccoli', 'Olive oil spray', 'Spices: garlic powder, paprika'],
+                                steps: ['Season chicken with spices', 'Grill chicken 6-7 min per side', 'Cook rice per package', 'Steam broccoli 5 min', 'Combine and serve']
+                            }
+                        },
+                        {
+                            meal: 'Dinner',
+                            name: 'Salmon, Sweet Potato & Asparagus',
+                            cal: 720,
+                            p: 52,
+                            c: 72,
+                            f: 24,
+                            recipe: {
+                                ingredients: ['180g salmon fillet', '2 medium sweet potatoes', '200g asparagus', '1 tbsp olive oil', 'Lemon, salt, pepper'],
+                                steps: ['Preheat oven to 400°F', 'Cube sweet potatoes, toss in oil', 'Bake potatoes 25 min', 'Season salmon, bake 12-15 min', 'Roast asparagus last 10 min']
+                            }
+                        }
+                    ].map((item, i) => (
+                        <div key={i} style={{
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.2)',
+                            borderRadius: '12px',
+                            padding: '2rem',
+                            marginBottom: '2rem'
+                        }}>
+                            <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem'}}>
+                                <div>
+                                    <div style={{color: '#ff6b35', fontSize: '0.9rem', marginBottom: '0.25rem'}}>
+                                        {item.meal}
+                                    </div>
+                                    <h2 style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '2rem'
+                                    }}>{item.name}</h2>
+                                </div>
+                                <div style={{
+                                    display: 'flex',
+                                    gap: '1.5rem',
+                                    fontSize: '0.9rem',
+                                    color: '#6c757d'
+                                }}>
+                                    <div><strong>{item.cal}</strong> cal</div>
+                                    <div>P: <strong>{item.p}g</strong></div>
+                                    <div>C: <strong>{item.c}g</strong></div>
+                                    <div>F: <strong>{item.f}g</strong></div>
+                                </div>
+                            </div>
+
+                            <div style={{
+                                background: '#2d3436',
+                                borderRadius: '8px',
+                                padding: '1.5rem'
+                            }}>
+                                <h3 style={{marginBottom: '1rem', color: '#ff6b35'}}>Ingredients:</h3>
+                                <ul style={{marginBottom: '1.5rem', paddingLeft: '1.5rem'}}>
+                                    {item.recipe.ingredients.map((ing, j) => (
+                                        <li key={j} style={{marginBottom: '0.5rem'}}>{ing}</li>
+                                    ))}
+                                </ul>
+
+                                <h3 style={{marginBottom: '1rem', color: '#ff6b35'}}>Instructions:</h3>
+                                <ol style={{paddingLeft: '1.5rem'}}>
+                                    {item.recipe.steps.map((step, j) => (
+                                        <li key={j} style={{marginBottom: '0.5rem'}}>{step}</li>
+                                    ))}
+                                </ol>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+
+            // Workouts with REAL YOUTUBE VIDEOS
+            const WorkoutsView = () => (
+                <div style={{padding: '3rem 2rem', maxWidth: '1400px', margin: '0 auto'}}>
+                    <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '3rem'}}>
+                        Training Program
+                    </h1>
+
+                    {/* Educational Videos */}
+                    <div style={{
+                        background: '#1a1a1a',
+                        border: '1px solid rgba(255,107,53,0.2)',
+                        borderRadius: '12px',
+                        padding: '2rem',
+                        marginBottom: '3rem'
+                    }}>
+                        <h2 style={{
+                            fontFamily: "'Bebas Neue', sans-serif",
+                            fontSize: '2rem',
+                            marginBottom: '1.5rem'
+                        }}>Form & Technique Videos</h2>
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))',
+                            gap: '1.5rem'
+                        }}>
+                            {[
+                                {title: 'Squat Form Guide', id: 'U3HlEF_E9fo'},
+                                {title: 'Bench Press Tutorial', id: 'pKcIqMzubvI'},
+                                {title: 'Deadlift Technique', id: 'PFTHvP7xPOE'},
+                                {title: 'Pull-up Progression', id: 'eGo4IYlbE5g'}
+                            ].map(video => (
+                                <div key={video.title} style={{
+                                    background: '#2d3436',
+                                    borderRadius: '8px',
+                                    overflow: 'hidden'
+                                }}>
+                                    <iframe
+                                        width="100%"
+                                        height="200"
+                                        src={`https://www.youtube.com/embed/${video.id}`}
+                                        title={video.title}
+                                        frameBorder="0"
+                                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                                        allowFullScreen
+                                        style={{display: 'block'}}
+                                    ></iframe>
+                                    <div style={{padding: '1rem', fontWeight: 600}}>{video.title}</div>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* Workout Plan */}
+                    {[
+                        {day: 'Monday', focus: 'Upper Body Push', exercises: ['Bench Press 4x6', 'Overhead Press 3x8', 'Incline DB Press 3x10']},
+                        {day: 'Wednesday', focus: 'Lower Body', exercises: ['Squats 4x6', 'Romanian Deadlift 3x8', 'Leg Press 3x12']},
+                        {day: 'Friday', focus: 'Upper Body Pull', exercises: ['Deadlift 4x5', 'Pull-ups 3x8', 'Barbell Rows 3x8']}
+                    ].map(workout => (
+                        <div key={workout.day} style={{
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.2)',
+                            borderRadius: '12px',
+                            padding: '2rem',
+                            marginBottom: '2rem'
+                        }}>
+                            <h2 style={{
+                                fontFamily: "'Bebas Neue', sans-serif",
+                                fontSize: '2rem',
+                                color: '#ff6b35',
+                                marginBottom: '0.5rem'
+                            }}>{workout.day}</h2>
+                            <div style={{color: '#6c757d', marginBottom: '1.5rem'}}>{workout.focus}</div>
+                            {workout.exercises.map((ex, i) => (
+                                <div key={i} style={{
+                                    padding: '1rem',
+                                    background: '#2d3436',
+                                    borderRadius: '8px',
+                                    marginBottom: '0.75rem'
+                                }}>
+                                    {ex}
+                                </div>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            );
+
+            // Shop with MORE PRODUCTS
+            const ShopView = () => (
+                <div style={{padding: '3rem 2rem', maxWidth: '1400px', margin: '0 auto'}}>
+                    <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '3rem'}}>
+                        Supplement Store
+                    </h1>
+
+                    <div style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                        gap: '2rem'
+                    }}>
+                        {[
+                            {name: 'Vytal Whey Isolate', cat: 'Protein', price: 49.99, img: 'https://images.unsplash.com/photo-1579722820308-d74e571900a9?w=400'},
+                            {name: 'Creatine Monohydrate', cat: 'Strength', price: 24.99, img: 'https://images.unsplash.com/photo-1584515979956-d9f6e5d09982?w=400'},
+                            {name: 'Pre-Workout Ignite', cat: 'Energy', price: 39.99, img: 'https://images.unsplash.com/photo-1593095948071-474c5cc2989d?w=400'},
+                            {name: 'Sleep + Recovery', cat: 'Recovery', price: 29.99, img: 'https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=400'},
+                            {name: 'Multivitamin Stack', cat: 'Vitamins', price: 34.99, img: 'https://images.unsplash.com/photo-1471864190281-a93a3070b6de?w=400'},
+                            {name: 'Complete Bundle', cat: 'Bundle', price: 149.99, img: 'https://images.unsplash.com/photo-1556912167-f556f1f39fdf?w=400'}
+                        ].map(product => (
+                            <div key={product.name} style={{
+                                background: '#1a1a1a',
+                                border: '1px solid rgba(255,107,53,0.2)',
+                                borderRadius: '12px',
+                                overflow: 'hidden'
+                            }}>
+                                <img src={product.img} alt={product.name} style={{
+                                    width: '100%',
+                                    height: '200px',
+                                    objectFit: 'cover'
+                                }} />
+                                <div style={{padding: '1.5rem'}}>
+                                    <div style={{
+                                        fontSize: '0.75rem',
+                                        color: '#ff6b35',
+                                        marginBottom: '0.5rem',
+                                        textTransform: 'uppercase'
+                                    }}>{product.cat}</div>
+                                    <h3 style={{
+                                        fontFamily: "'Bebas Neue', sans-serif",
+                                        fontSize: '1.5rem',
+                                        marginBottom: '1rem'
+                                    }}>{product.name}</h3>
+                                    <div style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center'
+                                    }}>
+                                        <div style={{
+                                            fontFamily: "'Bebas Neue', sans-serif",
+                                            fontSize: '2rem'
+                                        }}>${product.price}</div>
+                                        <button onClick={() => addToCart({name: product.name, price: product.price})} style={{
+                                            background: '#ff6b35',
+                                            border: 'none',
+                                            color: '#fff',
+                                            padding: '0.75rem 1.5rem',
+                                            borderRadius: '6px',
+                                            cursor: 'pointer',
+                                            fontFamily: "'Bebas Neue', sans-serif"
+                                        }}>Add</button>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+
+            // Consultations
+            const ConsultationsView = () => (
+                <div style={{padding: '3rem 2rem', maxWidth: '1200px', margin: '0 auto'}}>
+                    <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '3rem'}}>
+                        Expert Consultations
+                    </h1>
+
+                    {[
+                        {name: 'Dr. Sarah Mitchell', title: 'Sports Nutritionist', price: 100, specialty: 'Performance nutrition'},
+                        {name: 'James Parker, RD', title: 'Registered Dietitian', price: 85, specialty: 'Fat loss & metabolic health'},
+                        {name: 'Dr. Michael Chen', title: 'Sports Medicine', price: 120, specialty: 'Injury recovery'}
+                    ].map(expert => (
+                        <div key={expert.name} style={{
+                            background: '#1a1a1a',
+                            border: '1px solid rgba(255,107,53,0.2)',
+                            borderRadius: '12px',
+                            padding: '2rem',
+                            marginBottom: '2rem',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center'
+                        }}>
+                            <div>
+                                <h3 style={{
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    fontSize: '2rem',
+                                    marginBottom: '0.25rem'
+                                }}>{expert.name}</h3>
+                                <div style={{color: '#ff6b35', marginBottom: '0.5rem'}}>{expert.title}</div>
+                                <div style={{color: '#6c757d', fontSize: '0.9rem'}}>{expert.specialty}</div>
+                            </div>
+                            <div style={{textAlign: 'right'}}>
+                                <div style={{
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    fontSize: '2.5rem',
+                                    color: '#ff6b35'
+                                }}>${expert.price}</div>
+                                <button onClick={() => notify(`Booking ${expert.name}...`)} style={{
+                                    background: '#ff6b35',
+                                    border: 'none',
+                                    color: '#fff',
+                                    padding: '0.75rem 1.5rem',
+                                    borderRadius: '6px',
+                                    cursor: 'pointer',
+                                    fontFamily: "'Bebas Neue', sans-serif"
+                                }}>Book Now</button>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            );
+
+            // Checkout Process
+            const CheckoutPage = () => {
+                const [checkoutData, setCheckoutData] = useState({
+                    name: user?.name || '',
+                    email: user?.email || '',
+                    address: '',
+                    city: '',
+                    zip: '',
+                    cardNumber: '',
+                    expiry: '',
+                    cvv: ''
+                });
+
+                const steps = ['Shipping', 'Payment', 'Confirmation'];
+                const currentStepName = steps[checkoutStep];
+
+                return (
+                    <div style={{padding: '3rem 2rem', maxWidth: '800px', margin: '0 auto'}}>
+                        <h1 style={{fontFamily: "'Bebas Neue', sans-serif", fontSize: '3rem', marginBottom: '2rem'}}>
+                            Checkout
+                        </h1>
+
+                        {/* Progress */}
+                        <div style={{display: 'flex', justifyContent: 'space-between', marginBottom: '3rem'}}>
+                            {steps.map((step, i) => (
+                                <div key={step} style={{
+                                    flex: 1,
+                                    textAlign: 'center',
+                                    opacity: i <= checkoutStep ? 1 : 0.3
+                                }}>
+                                    <div style={{
+                                        width: '40px',
+                                        height: '40px',
+                                        borderRadius: '50%',
+                                        background: i <= checkoutStep ? '#ff6b35' : '#2d3436',
+                                        margin: '0 auto 0.5rem',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        fontWeight: 'bold'
+                                    }}>{i + 1}</div>
+                                    <div style={{fontSize: '0.9rem'}}>{step}</div>
+                                </div>
+                            ))}
+                        </div>
+
+                        {checkoutStep === 0 && (
+                            <div>
+                                <input placeholder="Full Name" value={checkoutData.name} onChange={e => setCheckoutData({...checkoutData, name: e.target.value})} style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff'
+                                }} />
+                                <input placeholder="Email" value={checkoutData.email} onChange={e => setCheckoutData({...checkoutData, email: e.target.value})} style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff'
+                                }} />
+                                <input placeholder="Address" value={checkoutData.address} onChange={e => setCheckoutData({...checkoutData, address: e.target.value})} style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff'
+                                }} />
+                                <div style={{display: 'flex', gap: '1rem'}}>
+                                    <input placeholder="City" value={checkoutData.city} onChange={e => setCheckoutData({...checkoutData, city: e.target.value})} style={{
+                                        flex: 1,
+                                        padding: '1rem',
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.3)',
+                                        borderRadius: '8px',
+                                        color: '#fff'
+                                    }} />
+                                    <input placeholder="ZIP" value={checkoutData.zip} onChange={e => setCheckoutData({...checkoutData, zip: e.target.value})} style={{
+                                        width: '150px',
+                                        padding: '1rem',
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.3)',
+                                        borderRadius: '8px',
+                                        color: '#fff'
+                                    }} />
+                                </div>
+                            </div>
+                        )}
+
+                        {checkoutStep === 1 && (
+                            <div>
+                                <input placeholder="Card Number" value={checkoutData.cardNumber} onChange={e => setCheckoutData({...checkoutData, cardNumber: e.target.value})} style={{
+                                    width: '100%',
+                                    padding: '1rem',
+                                    marginBottom: '1rem',
+                                    background: '#2d3436',
+                                    border: '1px solid rgba(255,107,53,0.3)',
+                                    borderRadius: '8px',
+                                    color: '#fff'
+                                }} />
+                                <div style={{display: 'flex', gap: '1rem'}}>
+                                    <input placeholder="MM/YY" value={checkoutData.expiry} onChange={e => setCheckoutData({...checkoutData, expiry: e.target.value})} style={{
+                                        flex: 1,
+                                        padding: '1rem',
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.3)',
+                                        borderRadius: '8px',
+                                        color: '#fff'
+                                    }} />
+                                    <input placeholder="CVV" value={checkoutData.cvv} onChange={e => setCheckoutData({...checkoutData, cvv: e.target.value})} style={{
+                                        width: '150px',
+                                        padding: '1rem',
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.3)',
+                                        borderRadius: '8px',
+                                        color: '#fff'
+                                    }} />
+                                </div>
+                            </div>
+                        )}
+
+                        {checkoutStep === 2 && (
+                            <div style={{textAlign: 'center', padding: '3rem'}}>
+                                <div style={{fontSize: '5rem', marginBottom: '1rem'}}>✅</div>
+                                <h2 style={{
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    fontSize: '2.5rem',
+                                    marginBottom: '1rem',
+                                    color: '#ff6b35'
+                                }}>Order Complete!</h2>
+                                <p style={{color: '#6c757d', marginBottom: '2rem'}}>
+                                    Your supplements will arrive in 3-5 business days.
+                                </p>
+                                <button onClick={() => setCurrentView('dashboard')} style={{
+                                    background: '#ff6b35',
+                                    border: 'none',
+                                    color: '#fff',
+                                    padding: '1rem 2rem',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    letterSpacing: '0.1em'
+                                }}>
+                                    Return to Dashboard
+                                </button>
+                            </div>
+                        )}
+
+                        {checkoutStep < 2 && (
+                            <div style={{display: 'flex', gap: '1rem', marginTop: '2rem'}}>
+                                {checkoutStep > 0 && (
+                                    <button onClick={() => setCheckoutStep(checkoutStep - 1)} style={{
+                                        flex: 1,
+                                        background: '#2d3436',
+                                        border: '1px solid rgba(255,107,53,0.4)',
+                                        color: '#fff',
+                                        padding: '1rem',
+                                        borderRadius: '8px',
+                                        cursor: 'pointer'
+                                    }}>Back</button>
+                                )}
+                                <button onClick={() => setCheckoutStep(checkoutStep + 1)} style={{
+                                    flex: 1,
+                                    background: '#ff6b35',
+                                    border: 'none',
+                                    color: '#fff',
+                                    padding: '1rem',
+                                    borderRadius: '8px',
+                                    cursor: 'pointer',
+                                    fontFamily: "'Bebas Neue', sans-serif",
+                                    letterSpacing: '0.1em'
+                                }}>
+                                    {checkoutStep === 1 ? 'Place Order' : 'Continue'}
+                                </button>
+                            </div>
+                        )}
+
+                        {/* Order Summary */}
+                        {checkoutStep < 2 && (
+                            <div style={{
+                                marginTop: '3rem',
+                                padding: '2rem',
+                                background: '#1a1a1a',
+                                border: '1px solid rgba(255,107,53,0.2)',
+                                borderRadius: '12px'
+                            }}>
+                                <h3 style={{marginBottom: '1rem'}}>Order Summary</h3>
+                                {cart.map(item => (
+                                    <div key={item.name} style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        marginBottom: '0.5rem',
+                                        fontSize: '0.9rem',
+                                        color: '#6c757d'
+                                    }}>
+                                        <div>{item.name} x{item.qty}</div>
+                                        <div>${(item.price * item.qty).toFixed(2)}</div>
+                                    </div>
+                                ))}
+                                <div style={{
+                                    borderTop: '1px solid rgba(255,107,53,0.2)',
+                                    marginTop: '1rem',
+                                    paddingTop: '1rem',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    fontSize: '1.2rem',
+                                    fontWeight: 'bold'
+                                }}>
+                                    <div>Total:</div>
+                                    <div style={{color: '#ff6b35'}}>${cartTotal.toFixed(2)}</div>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                );
+            };
+
+            return (
+                <div>
+                    <Navigation />
+                    <Notification />
+                    <CartSidebar />
+                    
+                    {currentView === 'landing' && <LandingPage />}
+                    {currentView === 'signup' && <SignUpPage />}
+                    {currentView === 'assessment' && <Assessment />}
+                    {currentView === 'dashboard' && <Dashboard />}
+                    {currentView === 'supplements' && <SupplementsView />}
+                    {currentView === 'meal-plans' && <MealPlansView />}
+                    {currentView === 'workouts' && <WorkoutsView />}
+                    {currentView === 'shop' && <ShopView />}
+                    {currentView === 'consultations' && <ConsultationsView />}
+                    {currentView === 'checkout' && <CheckoutPage />}
+                </div>
+            );
+        }
+
+        ReactDOM.render(<VytalPlatform />, document.getElementById('root'));
+    </script>
 </body>
 </html>
