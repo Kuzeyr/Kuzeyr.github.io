@@ -724,7 +724,12 @@
                                     type="text"
                                     value={aiInput}
                                     onChange={e => setAiInput(e.target.value)}
-                                    onKeyPress={e => e.key === 'Enter' && handleAISend()}
+                                   onKeyDown={e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleAISend();
+  }
+}}
                                     placeholder="Ask about nutrition, training, supplements..."
                                     style={{
                                         flex: 1,
